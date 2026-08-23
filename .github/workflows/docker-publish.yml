@@ -29,19 +29,27 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
-          # NOTE: Keep `latest` as the last entry here. GHCR's package page
-          # "Install from the command line" command shows whichever tag was
-          # pushed last, so this ordering keeps that command as `:latest`.
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=short
-            type=raw,value=latest
 
       - uses: docker/build-push-action@v6
+        id: build
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      # Pushed as a separate, later step so it's guaranteed to be the most
+      # recently pushed tag: GHCR's package page "Install from the command
+      # line" command shows whichever tag was pushed last, and buildx does
+      # not guarantee the push order of multiple tags passed to the same
+      # build-push-action call.
+      - name: Tag latest
+        run: |
+          docker buildx imagetools create \
+            -t ghcr.io/${{ github.repository }}:latest \
+            ghcr.io/${{ github.repository }}@${{ steps.build.outputs.digest }}
