@@ -100,13 +100,16 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
             allow_headers=["*"],
         )
 
-    app.include_router(health.router, prefix="/_admin")
-    app.include_router(auth.router, prefix="/_admin")
-    app.include_router(backend_config.router, prefix="/_admin")
-    app.include_router(tokens.router, prefix="/_admin")
-    app.include_router(operations.router, prefix="/_admin")
-    app.include_router(schema_snapshots.router, prefix="/_admin")
-    app.include_router(usage.router, prefix="/_admin")
+    admin_path = app_settings.admin_path_clean
+    admin_prefix = f"/{admin_path}"
+
+    app.include_router(health.router, prefix=admin_prefix)
+    app.include_router(auth.router, prefix=admin_prefix)
+    app.include_router(backend_config.router, prefix=admin_prefix)
+    app.include_router(tokens.router, prefix=admin_prefix)
+    app.include_router(operations.router, prefix=admin_prefix)
+    app.include_router(schema_snapshots.router, prefix=admin_prefix)
+    app.include_router(usage.router, prefix=admin_prefix)
 
     if FRONTEND_DIST.is_dir():
 
@@ -121,12 +124,22 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
             index_file = FRONTEND_DIST / "index.html"
             if not index_file.is_file():
                 raise HTTPException(status_code=404)
-            return FileResponse(index_file)
 
-        # Without this, "/_admin" (no trailing slash) falls through to the
-        # proxy's catch-all route below instead of matching "/_admin/{full_path}".
-        app.add_api_route("/_admin", serve_frontend, include_in_schema=False)
-        app.add_api_route("/_admin/{full_path:path}", serve_frontend, include_in_schema=False)
+            # The build references its assets with a relative base (see frontend/vite.config.ts),
+            # so a <base> tag pointing at the actual admin path - which is only known at runtime,
+            # since it's configurable via ADMIN_PATH - is injected here to resolve them correctly
+            # regardless of how deep the current SPA route is nested.
+            html = index_file.read_text().replace(
+                "<head>", f'<head>\n    <base href="{admin_prefix}/">', 1
+            )
+            return Response(content=html, media_type="text/html")
+
+        # Without this, admin_prefix (no trailing slash) falls through to the
+        # proxy's catch-all route below instead of matching "{admin_prefix}/{full_path}".
+        app.add_api_route(admin_prefix, serve_frontend, include_in_schema=False)
+        app.add_api_route(
+            f"{admin_prefix}/{{full_path:path}}", serve_frontend, include_in_schema=False
+        )
 
     # The proxy is a catch-all for every path, so it must always be registered last,
     # after all other routers and static files.

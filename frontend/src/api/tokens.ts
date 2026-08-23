@@ -2,11 +2,11 @@ import { apiClient } from './client'
 import type { RequestLog, TokenCreateResponse, TokenDetail, TokenSummary } from '../types/api'
 
 export function listTokens(): Promise<TokenSummary[]> {
-  return apiClient.get<TokenSummary[]>('/_admin/api/tokens')
+  return apiClient.get<TokenSummary[]>('/api/tokens')
 }
 
 export function getToken(id: string): Promise<TokenDetail> {
-  return apiClient.get<TokenDetail>(`/_admin/api/tokens/${id}`)
+  return apiClient.get<TokenDetail>(`/api/tokens/${id}`)
 }
 
 export interface CreateTokenInput {
@@ -16,7 +16,7 @@ export interface CreateTokenInput {
 }
 
 export function createToken(input: CreateTokenInput): Promise<TokenCreateResponse> {
-  return apiClient.post<TokenCreateResponse>('/_admin/api/tokens', input)
+  return apiClient.post<TokenCreateResponse>('/api/tokens', input)
 }
 
 export interface UpdateTokenInput {
@@ -26,17 +26,17 @@ export interface UpdateTokenInput {
 }
 
 export function updateToken(id: string, input: UpdateTokenInput): Promise<TokenDetail> {
-  return apiClient.patch<TokenDetail>(`/_admin/api/tokens/${id}`, input)
+  return apiClient.patch<TokenDetail>(`/api/tokens/${id}`, input)
 }
 
 export function revokeToken(id: string): Promise<TokenSummary> {
-  return apiClient.post<TokenSummary>(`/_admin/api/tokens/${id}/revoke`)
+  return apiClient.post<TokenSummary>(`/api/tokens/${id}/revoke`)
 }
 
 export function listTokenLogs(id: string): Promise<RequestLog[]> {
-  return apiClient.get<RequestLog[]>(`/_admin/api/tokens/${id}/logs`)
+  return apiClient.get<RequestLog[]>(`/api/tokens/${id}/logs`)
 }
 
 export function deleteToken(id: string): Promise<void> {
-  return apiClient.delete<void>(`/_admin/api/tokens/${id}`)
+  return apiClient.delete<void>(`/api/tokens/${id}`)
 }

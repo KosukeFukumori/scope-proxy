@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     request_log_retention_days: int = 30
     """How long request_logs rows are kept before opportunistic pruning removes them."""
 
+    # Path prefix under which the admin UI and admin API are served (e.g. https://host/<admin_path>/).
+    # The default "_admin" is a well-known name; change this if you want a private, hard-to-guess
+    # path instead. Leading/trailing slashes are stripped automatically.
+    admin_path: str = "_admin"
+
     # Whether the session cookie requires HTTPS (Secure attribute). Default to True
     # since this app is meant to be deployed behind HTTPS; set to False only for
     # local HTTP development.
@@ -58,6 +63,12 @@ class Settings(BaseSettings):
     @property
     def secret_key_is_generated(self) -> bool:
         return self.secret_key is None
+
+    @property
+    def admin_path_clean(self) -> str:
+        """admin_path with leading/trailing slashes stripped, falling back to the default
+        when that leaves an empty string (e.g. ADMIN_PATH="" or "/")."""
+        return self.admin_path.strip("/") or "_admin"
 
     @property
     def cors_allowed_origins_list(self) -> list[str]:
