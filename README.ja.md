@@ -63,26 +63,20 @@ docker run -d --name scope-proxy \
 
 このリポジトリをcloneしている場合、長い `docker run` コマンドの代わりに設定をファイルにまとめられるDocker Composeが便利です。`docker-compose.yml` は既定でローカルビルドを行いますが、GHCRのビルド済みイメージを使う場合は `build:` ブロックを `image: ghcr.io/kosukefukumori/scope-proxy:latest` に置き換えてください。
 
-`docker-compose.yml` はコンテナに `backend/.env` をマウントするので、先に作成してください(特に設定する項目が無ければ空ファイルのままで構いません)。
-
 ```bash
-cp backend/.env.example backend/.env
 docker compose up --build
 ```
-
-> [!WARNING]
-> `backend/.env` を先に作成する手順は省略しないでください。存在しない状態でマウントすると、Dockerはエラーを出さずにそのパスに空の**ディレクトリ**を作成してしまい、以降そこに実際の`.env`ファイルを置こうとしても失敗するようになります。もしそうなってしまった場合は、そのディレクトリを削除(`rmdir backend/.env`)してからファイルを作り直してください。
 
 初回管理アカウントの作成方法は2通りあります。
 
 - **画面から作成する**: `http://localhost:8000/_admin/` を開くだけです。まだアカウントが存在しない間は、その場で管理者のユーザー名とパスワードを設定するセットアップ画面が表示されます。
-- **環境変数で作成する**(無人・スクリプト化されたデプロイ向け): `ADMIN_USERNAME` と `ADMIN_PASSWORD_HASH` の両方を設定します。`docker-compose.yml` はこれらを `backend/.env`(gitignore対象)からコンテナに読み取り専用でマウントして読み込むので、`docker-compose.yml` 自体を編集するのではなく `backend/.env.example` を `backend/.env` にコピーしてそちらに設定してください。同じファイルはDockerを使わずにバックエンドをネイティブ起動する場合にも使われます([環境変数](#環境変数-backendenv)を参照)。起動時にアカウントが1つも存在しなければ、この設定から自動的にアカウントが作成されます。既にアカウントが存在する場合、これらの変数は無視されます。`ADMIN_PASSWORD_HASH` には平文パスワードではなく**bcryptハッシュ値**を設定する必要があります。ハッシュ値は次のコマンドで生成できます。
+- **環境変数で作成する**(無人・スクリプト化されたデプロイ向け): `ADMIN_USERNAME` と `ADMIN_PASSWORD_HASH` の両方を設定します。`docker-compose.yml` はこれらを `backend/.env`(gitignore対象)から読み込むので、`docker-compose.yml` 自体を編集するのではなく `backend/.env.example` を `backend/.env` にコピーしてそちらに設定してください。同じファイルはDockerを使わずにバックエンドをネイティブ起動する場合にも使われます([環境変数](#環境変数-backendenv)を参照)。起動時にアカウントが1つも存在しなければ、この設定から自動的にアカウントが作成されます。既にアカウントが存在する場合、これらの変数は無視されます。`ADMIN_PASSWORD_HASH` には平文パスワードではなく**bcryptハッシュ値**を設定する必要があります。ハッシュ値は次のコマンドで生成できます。
 
   ```bash
   docker compose exec app .venv/bin/python -c "import bcrypt, getpass; print(bcrypt.hashpw(getpass.getpass().encode(), bcrypt.gensalt()).decode())"
   ```
 
-  生成されたハッシュ値を `ADMIN_PASSWORD_HASH` に設定してください。
+  生成されたハッシュ値をシングルクォートで囲んで `ADMIN_PASSWORD_HASH` に設定してください(例: `ADMIN_PASSWORD_HASH='$2b$12$...'`)。Composeは`env_file`の値も変数展開の対象にするため、クォートせずに`$`を含めると値が途中で切り詰められてしまいます。
 
 本番運用では `backend/.env` 内で `SECRET_KEY` を固定値に設定してください。未設定の場合は再起動のたびにランダム生成され、セッションが毎回無効になります。
 

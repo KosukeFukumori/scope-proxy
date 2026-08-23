@@ -7,20 +7,17 @@ services:
       - "8000:8000"
     volumes:
       - scope_proxy_db:/app/backend/data
-      # User/environment-specific settings (SECRET_KEY, ADMIN_USERNAME,
-      # ADMIN_PASSWORD_HASH, ENDPOINT_URL, OPENAPI_URL, ...) live in backend/.env,
-      # which is gitignored. Copy backend/.env.example to backend/.env and edit
-      # it; the same file is also picked up when running the backend natively
-      # (without Docker), so there is a single source of truth either way.
-      # Mounted read-only and bypassing "environment:"/"env_file:" entirely,
-      # since Compose's variable interpolation mangles values containing "$"
-      # (like a bcrypt hash) even when they come from an env_file.
-      # IMPORTANT: backend/.env must exist on the host before starting this
-      # service (copy backend/.env.example there first). If it's missing,
-      # Docker silently creates an empty *directory* at that path instead of
-      # erroring, which breaks both this mount and any later attempt to place
-      # a real .env file there.
-      - ./backend/.env:/app/backend/.env:ro
+    # User/environment-specific settings (SECRET_KEY, ADMIN_USERNAME,
+    # ADMIN_PASSWORD_HASH, ENDPOINT_URL, OPENAPI_URL, ...) live in backend/.env,
+    # which is gitignored. Copy backend/.env.example to backend/.env and edit it;
+    # the same file is also picked up when running the backend natively (without
+    # Docker), so there is a single source of truth either way.
+    # NOTE: Compose interpolates env_file values, so any value containing "$"
+    # (e.g. ADMIN_PASSWORD_HASH's bcrypt hash) must be wrapped in single quotes
+    # in backend/.env or it gets silently truncated — see backend/.env.example.
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
       # Fixed to the persistent volume mounted above; this is a Docker deployment
       # detail, not a user-configurable setting, so it stays here rather than in
