@@ -1,17 +1,21 @@
 import { ApiError } from './errors'
+import { ADMIN_PATH } from '../config/adminPath'
 
 export { ApiError } from './errors'
 
 // Static string so Vite can dead-code-eliminate whichever branch isn't used per build mode.
 const DEMO_MODE = import.meta.env.MODE === 'demo'
 
+// Call sites pass paths relative to the admin mount point (e.g. "/api/tokens"); ADMIN_PATH
+// is prepended here so it only needs to be resolved in one place.
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const url = `${ADMIN_PATH}${path}`
   if (DEMO_MODE) {
     const { mockRequest } = await import('../demo/mockApi')
-    return mockRequest<T>(path, init)
+    return mockRequest<T>(url, init)
   }
 
-  const response = await fetch(path, {
+  const response = await fetch(url, {
     ...init,
     credentials: 'include',
     headers: {

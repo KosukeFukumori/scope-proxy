@@ -24,8 +24,16 @@ services:
       # backend/.env (whose DATABASE_URL default only makes sense for native runs).
       DATABASE_URL: sqlite:////app/backend/data/scope_proxy.db
     healthcheck:
-      # Use the stdlib instead of curl since the image doesn't ship curl.
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/_admin/api/health', timeout=2)"]
+      # Use the stdlib instead of curl since the image doesn't ship curl. Reads ADMIN_PATH
+      # from the container's own environment so the healthcheck still works when it's
+      # overridden away from the "_admin" default (see backend/.env.example).
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import os, urllib.request; p = os.environ.get('ADMIN_PATH', '_admin').strip('/') or '_admin'; urllib.request.urlopen(f'http://localhost:8000/{p}/api/health', timeout=2)",
+        ]
       interval: 30s
       timeout: 3s
       start_period: 5s

@@ -22,9 +22,12 @@ COPY --from=frontend-build /app/frontend/dist /app/frontend/dist
 EXPOSE 8000
 
 # Use the stdlib instead of curl to avoid adding an extra apt package just for this.
-# A failed request raises, which makes python3 exit non-zero on its own.
+# A failed request raises, which makes python3 exit non-zero on its own. Reads ADMIN_PATH
+# from the container's own environment so this still works when it's overridden away from
+# the "_admin" default (see backend/.env.example) - matters when this image is run directly
+# (e.g. `docker run`) rather than via docker-compose.yml, which has its own equivalent healthcheck.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/_admin/api/health', timeout=2)"
+    CMD python3 -c "import os, urllib.request; p = os.environ.get('ADMIN_PATH', '_admin').strip('/') or '_admin'; urllib.request.urlopen(f'http://localhost:8000/{p}/api/health', timeout=2)"
 
 # Call the venv's uvicorn directly rather than "uv run", which would
 # otherwise re-sync dev dependencies (pytest, ruff, ...) on every start.

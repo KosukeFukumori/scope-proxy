@@ -16,8 +16,6 @@ from app.models.schema_snapshot import SchemaSnapshot
 
 logger = logging.getLogger("scope_proxy")
 
-ADMIN_PATH_PREFIX = "/_admin"
-
 # BackendConfig.id of the single backend configuration record used by this app.
 BACKEND_CONFIG_ID = 1
 
@@ -126,14 +124,16 @@ def sync_operations(session: Session, spec: dict) -> SyncResult:
     - Same hash -> summary refreshed; reported as updated only if something actually changed
     - Hash no longer present -> is_active set to False (token_permissions are not deleted;
       they can never leak to a different endpoint because the hash pins method/path/operationId)
-    - Paths starting with /_admin are excluded from proxying since they'd conflict with the admin UI
+    - Paths starting with the admin path (settings.admin_path, "/_admin" by default) are
+      excluded from proxying since they'd conflict with the admin UI
     """
     extracted = _extract_operations(spec)
     result = SyncResult()
+    admin_path_prefix = f"/{settings.admin_path_clean}"
 
     seen_ids: set[str] = set()
     for item in extracted:
-        if item.path.startswith(ADMIN_PATH_PREFIX):
+        if item.path.startswith(admin_path_prefix):
             result.skipped_admin_conflict.append(item.label)
             continue
 

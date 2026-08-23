@@ -36,7 +36,7 @@ This is a static build of the admin UI hosted on GitHub Pages, with all API call
 ## Architecture overview
 
 - Everything under the wrapper server's root `/` is proxied to the upstream backend using **exactly the same URL structure** (e.g. the backend's `GET /users/1` is forwarded as-is as `GET /users/1`).
-- All admin APIs and the admin UI are reserved under `/_admin/*`. If the upstream OpenAPI schema contains operations starting with `/_admin`, they are excluded from proxying (with a warning) during schema sync.
+- All admin APIs and the admin UI are reserved under `/_admin/*` by default (configurable via `ADMIN_PATH`, see [Environment variables](#environment-variables-backendenv)). If the upstream OpenAPI schema contains operations starting with that path, they are excluded from proxying (with a warning) during schema sync.
 - Tokens are issued as random opaque strings; only their SHA-256 hash is stored in the database. The raw value is shown only once, at issuance time.
 
 ## Setup
@@ -121,6 +121,8 @@ The production build (`npm run build`) output is served from `/_admin/` by `back
 See `backend/.env.example`.
 
 CORS is disabled by default (`CORS_ALLOWED_ORIGINS` empty), which is the safe default: every request, including a browser's CORS preflight `OPTIONS`, goes through the normal auth flow and is denied without a bearer token — this also means the proxy **cannot** be called directly from a browser-based SPA. To allow that, set `CORS_ALLOWED_ORIGINS` to a comma-separated list of allowed origins; preflight requests from those origins are then answered before hitting auth/routing.
+
+`ADMIN_PATH` changes the path the admin UI and admin API are served under (default `_admin`, i.e. `/_admin/*`). Set it to a private, hard-to-guess value if you don't want the admin UI reachable at a well-known path. This is purely obscurity, not authentication — the login/session checks still apply regardless of the path. If it collides with an already-registered, active upstream operation's path, the app refuses to start rather than silently deactivating that operation on the next schema sync — pick a value that doesn't overlap with real upstream paths.
 
 `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH` bootstrap the initial admin account non-interactively; both must be set together, and they only take effect while no account exists yet. `ADMIN_PASSWORD_HASH` must be a bcrypt hash, generated with:
 
