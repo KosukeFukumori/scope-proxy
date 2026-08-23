@@ -50,6 +50,7 @@ jobs:
       # build-push-action call.
       - name: Tag latest
         run: |
+          image="ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
           docker buildx imagetools create \
-            -t ghcr.io/${{ github.repository }}:latest \
-            ghcr.io/${{ github.repository }}@${{ steps.build.outputs.digest }}
+            -t "${image}:latest" \
+            "${image}@${{ steps.build.outputs.digest }}"
