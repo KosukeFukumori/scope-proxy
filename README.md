@@ -122,7 +122,7 @@ See `backend/.env.example`.
 
 CORS is disabled by default (`CORS_ALLOWED_ORIGINS` empty), which is the safe default: every request, including a browser's CORS preflight `OPTIONS`, goes through the normal auth flow and is denied without a bearer token — this also means the proxy **cannot** be called directly from a browser-based SPA. To allow that, set `CORS_ALLOWED_ORIGINS` to a comma-separated list of allowed origins; preflight requests from those origins are then answered before hitting auth/routing.
 
-`ADMIN_PATH` changes the path the admin UI and admin API are served under (default `_admin`, i.e. `/_admin/*`). Set it to a private, hard-to-guess value if you don't want the admin UI reachable at a well-known path. This is purely obscurity, not authentication — the login/session checks still apply regardless of the path.
+`ADMIN_PATH` changes the path the admin UI and admin API are served under (default `_admin`, i.e. `/_admin/*`). Set it to a private, hard-to-guess value if you don't want the admin UI reachable at a well-known path. This is purely obscurity, not authentication — the login/session checks still apply regardless of the path. If it collides with an already-registered, active upstream operation's path, the app refuses to start rather than silently deactivating that operation on the next schema sync — pick a value that doesn't overlap with real upstream paths.
 
 `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH` bootstrap the initial admin account non-interactively; both must be set together, and they only take effect while no account exists yet. `ADMIN_PASSWORD_HASH` must be a bcrypt hash, generated with:
 

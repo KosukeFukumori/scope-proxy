@@ -8,6 +8,7 @@ from app import (
 )
 from app.config import settings
 from app.migration_runner import run_migrations
+from app.models.operation import Operation
 from app.models.user import User
 
 engine = create_engine(
@@ -24,7 +25,37 @@ def init_db() -> None:
     and no user exists yet.
     """
     run_migrations(engine)
+    check_admin_path_conflicts(engine, settings.admin_path_clean)
     bootstrap_admin_user(engine, settings.admin_username, settings.admin_password_hash)
+
+
+def check_admin_path_conflicts(engine: Engine, admin_path: str) -> None:
+    """Refuse to start if ADMIN_PATH collides with an already-registered, active
+    upstream operation.
+
+    Without this check, such a collision would only surface at the next schema
+    sync: schema_sync.sync_operations would silently exclude the conflicting
+    operation as an admin-path conflict and mark it inactive, breaking
+    already-issued tokens with no obvious error message pointing at the real
+    cause. Failing fast at startup instead makes the operator fix ADMIN_PATH
+    (or the conflicting operation) before it can cause an outage.
+    """
+    admin_prefix = f"/{admin_path}"
+    with Session(engine) as session:
+        conflicting = session.exec(
+            select(Operation).where(
+                Operation.is_active,
+                Operation.path.startswith(admin_prefix),  # type: ignore[attr-defined]
+            )
+        ).all()
+
+    if conflicting:
+        paths = ", ".join(sorted(f"{op.method} {op.path}" for op in conflicting))
+        raise RuntimeError(
+            f"ADMIN_PATH={admin_path!r} conflicts with already-registered, active upstream "
+            f"operation(s): {paths}. Choose an ADMIN_PATH that doesn't overlap with real "
+            "upstream paths, or deactivate/remove those operations first."
+        )
 
 
 def bootstrap_admin_user(engine: Engine, admin_username: str | None, admin_password_hash: str | None) -> None:
