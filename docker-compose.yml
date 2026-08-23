@@ -7,20 +7,25 @@ services:
       - "8000:8000"
     volumes:
       - scope_proxy_db:/app/backend/data
+      # User/environment-specific settings (SECRET_KEY, ADMIN_USERNAME,
+      # ADMIN_PASSWORD_HASH, ENDPOINT_URL, OPENAPI_URL, ...) live in backend/.env,
+      # which is gitignored. Copy backend/.env.example to backend/.env and edit
+      # it; the same file is also picked up when running the backend natively
+      # (without Docker), so there is a single source of truth either way.
+      # Mounted read-only and bypassing "environment:"/"env_file:" entirely,
+      # since Compose's variable interpolation mangles values containing "$"
+      # (like a bcrypt hash) even when they come from an env_file.
+      # IMPORTANT: backend/.env must exist on the host before starting this
+      # service (copy backend/.env.example there first). If it's missing,
+      # Docker silently creates an empty *directory* at that path instead of
+      # erroring, which breaks both this mount and any later attempt to place
+      # a real .env file there.
+      - ./backend/.env:/app/backend/.env:ro
     environment:
-      # Store the SQLite file on the persistent volume above.
+      # Fixed to the persistent volume mounted above; this is a Docker deployment
+      # detail, not a user-configurable setting, so it stays here rather than in
+      # backend/.env (whose DATABASE_URL default only makes sense for native runs).
       DATABASE_URL: sqlite:////app/backend/data/scope_proxy.db
-      # Uncomment and set a fixed value for production; otherwise a random
-      # SECRET_KEY is generated on every restart and sessions are invalidated
-      # each time the container restarts.
-      # SECRET_KEY: change-me-to-a-random-secret
-      # Uncomment both to bootstrap the initial admin account non-interactively at
-      # startup (only takes effect while no account exists yet). ADMIN_PASSWORD_HASH
-      # must be a bcrypt hash, not a plaintext password:
-      #   docker compose exec app .venv/bin/python -c "import bcrypt, getpass; print(bcrypt.hashpw(getpass.getpass().encode(), bcrypt.gensalt()).decode())"
-      # Leaving these unset shows a setup screen on the admin UI's first visit instead.
-      # ADMIN_USERNAME: admin
-      # ADMIN_PASSWORD_HASH: change-me
     healthcheck:
       # Use the stdlib instead of curl since the image doesn't ship curl.
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/_admin/api/health', timeout=2)"]

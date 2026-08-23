@@ -63,14 +63,20 @@ For production use, also set a fixed `SECRET_KEY` (via `-e SECRET_KEY=...`); oth
 
 If you've cloned this repo, Docker Compose gives you a config file to keep your settings in instead of a long `docker run` command. `docker-compose.yml` builds the image locally by default; to use the pre-built image from GHCR instead, replace the `build:` block with `image: ghcr.io/kosukefukumori/scope-proxy:latest`.
 
+`docker-compose.yml` mounts `backend/.env` into the container, so create it first (even an empty file is fine if you don't need to set anything):
+
 ```bash
+cp backend/.env.example backend/.env
 docker compose up --build
 ```
+
+> [!WARNING]
+> Don't skip creating `backend/.env` first. If it doesn't exist, Docker silently creates an empty *directory* at that path instead of erroring — which then breaks any later attempt to place a real `.env` file there. If that happens, remove the directory (`rmdir backend/.env`) and create the file again.
 
 There are two ways to create the initial admin account:
 
 - **Interactively**: just open `http://localhost:8000/_admin/`. As long as no account exists yet, you'll be shown a setup screen to create the admin username and password on the spot.
-- **Via environment variables** (useful for unattended/scripted deployments): set both `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH` (e.g. as environment variables on the `app` service in `docker-compose.yml`). On startup, if no user exists yet, the app creates that account automatically; if a user already exists, these variables are ignored. `ADMIN_PASSWORD_HASH` must be a **bcrypt hash**, not a plaintext password — generate one with:
+- **Via environment variables** (useful for unattended/scripted deployments): set both `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH`. `docker-compose.yml` mounts `backend/.env` (gitignored) read-only into the container for these — copy `backend/.env.example` to `backend/.env` and fill them in there rather than editing `docker-compose.yml` itself; the same file is also used when running the backend natively (see [Environment variables](#environment-variables-backendenv)). On startup, if no user exists yet, the app creates that account automatically; if a user already exists, these variables are ignored. `ADMIN_PASSWORD_HASH` must be a **bcrypt hash**, not a plaintext password — generate one with:
 
   ```bash
   docker compose exec app .venv/bin/python -c "import bcrypt, getpass; print(bcrypt.hashpw(getpass.getpass().encode(), bcrypt.gensalt()).decode())"
@@ -78,7 +84,7 @@ There are two ways to create the initial admin account:
 
   Paste the resulting hash as `ADMIN_PASSWORD_HASH`.
 
-Set a fixed `SECRET_KEY` in `docker-compose.yml` for production use; otherwise a random one is generated on every restart and sessions are invalidated each time.
+Set a fixed `SECRET_KEY` in `backend/.env` for production use; otherwise a random one is generated on every restart and sessions are invalidated each time.
 
 scope-proxy has a single admin account; once logged in, it can be renamed and have its password changed from the "Account" page — `ADMIN_USERNAME`/`ADMIN_PASSWORD_HASH` and the setup screen are only used to bootstrap that initial account.
 
